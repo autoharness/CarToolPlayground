@@ -25,14 +25,14 @@ private fun AppFunctionMetadata.toFunctionDefinition(): FunctionDefinition = Fun
     shortName = this.id.substringAfterLast("#"),
     description = this.description,
     parameters = this.toParametersSchema(),
-    response = this.response.valueType.toSchema(this.components),
+    response = this.response.valueType.toSchema(this.packageMetadata.components),
 )
 
 private fun AppFunctionMetadata.toParametersSchema(): FunctionSchema? {
     if (parameters.isEmpty()) return null
 
     // Parameters are wrapped into a single, top-level object.
-    return createObjectSchema(parameters, components)
+    return createObjectSchema(parameters, packageMetadata.components)
 }
 
 private fun createObjectSchema(
@@ -60,6 +60,7 @@ private fun AppFunctionDataTypeMetadata.toSchema(
     )
 
     is AppFunctionLongTypeMetadata -> createPrimitiveSchema(DataType.LONG, description, isNullable)
+
     is AppFunctionFloatTypeMetadata -> createPrimitiveSchema(
         DataType.FLOAT,
         description,

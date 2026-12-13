@@ -41,11 +41,17 @@ data class FunctionDefinition(
     private fun convertSchemaToJsonObject(schema: FunctionSchema): JsonObject = buildJsonObject {
         val jsonType = when (schema.type) {
             DataType.OBJECT -> "object"
+
             DataType.STRING -> "string"
+
             DataType.ARRAY -> "array"
+
             DataType.BOOLEAN -> "boolean"
+
             DataType.INT, DataType.LONG -> "integer"
+
             DataType.FLOAT, DataType.DOUBLE -> "number"
+
             // UNSPECIFIED and UNIT types are ignored in the final JSON.
             // See https://json-schema.org/understanding-json-schema/reference/type.
             else -> null

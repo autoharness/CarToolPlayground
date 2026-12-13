@@ -4,13 +4,17 @@ import android.app.Application
 import android.util.Log
 import androidx.appfunctions.AppFunctionManager
 import androidx.appfunctions.AppFunctionSearchSpec
+import androidx.appfunctions.AppFunctionsChangeEvent
 import androidx.appfunctions.metadata.AppFunctionMetadata
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -91,6 +95,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private var generationJob: Job? = null
     private var autoPlayJob: Job? = null
+    private var observeJob: Job? = null
 
     private val _isAutoPlaying = MutableStateFlow(false)
     val isAutoPlaying: StateFlow<Boolean> = _isAutoPlaying.asStateFlow()
@@ -336,6 +341,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        observeJob?.cancel()
         generationJob?.cancel()
         stopAutoPlay()
         viewModelScope.launch {
@@ -352,48 +358,69 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun startInternal() {
-        viewModelScope.launch {
+        observeJob?.cancel()
+        observeJob = viewModelScope.launch {
             val searchSpec = AppFunctionSearchSpec(
                 packageNames = setOf(TARGET_PACKAGE),
                 schemaCategory = TARGET_SCHEMA_CATEGORY,
             )
-            appFunctionManager
-                .observeAppFunctions(searchSpec)
-                .collect { packageList ->
-                    packageList.firstOrNull()?.let { metadata ->
-                        runCatching {
-                            Log.i(TAG, "Received ${metadata.appFunctions.size} functions")
-                            val toolDefinitionsMap = metadata.appFunctions.toFunctionDefinitions()
-
-                            val getPropertyListToolEntry =
-                                toolDefinitionsMap.entries.find { it.key.shortName == FUNCTION_GET_PROPERTY_LIST }
-                                    ?: throw IllegalStateException("Required tool '$FUNCTION_GET_PROPERTY_LIST' not found.")
-
-                            val getPropertyListDef = getPropertyListToolEntry.key
-                            val getPropertyListMetadata = getPropertyListToolEntry.value
-
-                            val propertiesJson =
-                                executeGetPropertyList(getPropertyListDef, getPropertyListMetadata)
-                                    ?: throw IllegalStateException("Execution of '$FUNCTION_GET_PROPERTY_LIST' failed or returned null.")
-
-                            _carPropertyProfiles.emit(
-                                Json.decodeFromString<List<CarPropertyProfile>>(
-                                    propertiesJson,
-                                ),
-                            )
-                            systemPrompt =
-                                createSystemPrompt(propertiesJson, getPropertyListDef.description)
-                            tools = toolDefinitionsMap.filterKeys {
-                                it.shortName != FUNCTION_GET_PROPERTY_LIST
-                            }
-
-                            loadModel(llmSettings, systemPrompt, tools)
-                        }.onFailure { exception ->
-                            Log.e(TAG, "Failed to initialize model.", exception)
-                            _uiState.value = State.Error(exception.message)
+            val refreshTrigger = MutableSharedFlow<Unit>(
+                replay = 1,
+                extraBufferCapacity = 1,
+                onBufferOverflow = BufferOverflow.DROP_OLDEST,
+            )
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                appFunctionManager
+                    .observeAppFunctions()
+                    .collect { event ->
+                        if (event is AppFunctionsChangeEvent.MetadataChanged &&
+                            TARGET_PACKAGE in event.changedPackageNames
+                        ) {
+                            refreshTrigger.tryEmit(Unit)
                         }
-                    } ?: Log.e(TAG, "Unable to find functions for '$TARGET_PACKAGE'")
+                    }
+            }
+            refreshTrigger.emit(Unit)
+            refreshTrigger.collect {
+                runCatching {
+                    val appFunctions = appFunctionManager.searchAppFunctions(searchSpec)
+                    if (appFunctions.isEmpty()) {
+                        Log.e(TAG, "Unable to find functions for '$TARGET_PACKAGE'")
+                        return@runCatching
+                    }
+
+                    Log.i(TAG, "Received ${appFunctions.size} functions")
+                    val toolDefinitionsMap = appFunctions.toFunctionDefinitions()
+
+                    val getPropertyListToolEntry =
+                        toolDefinitionsMap.entries.find { it.key.shortName == FUNCTION_GET_PROPERTY_LIST }
+                            ?: throw IllegalStateException("Required tool '$FUNCTION_GET_PROPERTY_LIST' not found.")
+
+                    val getPropertyListDef = getPropertyListToolEntry.key
+                    val getPropertyListMetadata = getPropertyListToolEntry.value
+
+                    val propertiesJson =
+                        executeGetPropertyList(getPropertyListDef, getPropertyListMetadata)
+                            ?: throw IllegalStateException("Execution of '$FUNCTION_GET_PROPERTY_LIST' failed or returned null.")
+
+                    _carPropertyProfiles.emit(
+                        Json.decodeFromString<List<CarPropertyProfile>>(
+                            propertiesJson,
+                        ),
+                    )
+                    systemPrompt =
+                        createSystemPrompt(propertiesJson, getPropertyListDef.description)
+                    tools = toolDefinitionsMap.filterKeys {
+                        it.shortName != FUNCTION_GET_PROPERTY_LIST
+                    }
+
+                    loadModel(llmSettings, systemPrompt, tools)
+                }.onFailure { exception ->
+                    if (exception is CancellationException) throw exception
+                    Log.e(TAG, "Failed to initialize model.", exception)
+                    _uiState.value = State.Error(exception.message)
                 }
+            }
         }
     }
 

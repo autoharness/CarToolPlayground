@@ -165,7 +165,9 @@ private fun formatCarPropertyValue(value: CarPropertyValue<*>?): Pair<String, Co
         }
 
         CarPropertyValue.STATUS_UNAVAILABLE -> "Unavailable" to Color.Yellow
+
         CarPropertyValue.STATUS_ERROR -> "Error" to Color.Red
+
         else -> "Unknown Status" to Color.DarkGray
     }
 }

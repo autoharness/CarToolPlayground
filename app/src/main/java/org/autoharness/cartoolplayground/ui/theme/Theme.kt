@@ -46,6 +46,7 @@ fun CarToolPlaygroundTheme(
         }
 
         darkTheme -> DarkColorScheme
+
         else -> LightColorScheme
     }
 
