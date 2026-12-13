@@ -3,6 +3,7 @@ package org.autoharness.cartoolplayground.appfunctions
 import android.util.Log
 import androidx.appfunctions.AppFunctionData
 import androidx.appfunctions.AppFunctionManager
+import androidx.appfunctions.AppFunctionName
 import androidx.appfunctions.ExecuteAppFunctionRequest
 import androidx.appfunctions.ExecuteAppFunctionResponse
 import androidx.appfunctions.metadata.AppFunctionArrayTypeMetadata
@@ -39,13 +40,17 @@ class GenericFunctionExecutor(private val manager: AppFunctionManager) {
         functionDefinition: FunctionDefinition,
         arguments: Map<String, JsonElement>,
     ): Result<JsonElement> = Result.runCatching {
-        if (!manager.isAppFunctionEnabled(targetPackageName, functionDefinition.fullName)) {
+        val functionName = AppFunctionName(targetPackageName, functionDefinition.fullName)
+        val functionState = manager.getAppFunctionStates(listOf(functionName))
+            .firstOrNull { it.functionName == functionName }
+            ?: throw IllegalStateException("Function (${functionDefinition.fullName}) not found")
+        if (!functionState.isEnabled) {
             throw IllegalStateException("Function (${functionDefinition.fullName}) is disabled")
         }
 
         val functionParameters = buildAppFunctionData(
             appFunctionMetadata.parameters,
-            appFunctionMetadata.components,
+            appFunctionMetadata.packageMetadata.components,
             functionDefinition.parameters,
             arguments,
         )
@@ -157,11 +162,17 @@ class GenericFunctionExecutor(private val manager: AppFunctionManager) {
             }
             when (schema.type) {
                 DataType.STRING -> builder.setString(key, (value as JsonPrimitive).content)
+
                 DataType.INT -> builder.setInt(key, (value as JsonPrimitive).int)
+
                 DataType.LONG -> builder.setLong(key, (value as JsonPrimitive).long)
+
                 DataType.BOOLEAN -> builder.setBoolean(key, (value as JsonPrimitive).boolean)
+
                 DataType.FLOAT -> builder.setFloat(key, (value as JsonPrimitive).float)
+
                 DataType.DOUBLE -> builder.setDouble(key, (value as JsonPrimitive).double)
+
                 DataType.OBJECT -> {
                     val appFunctionObjectTypeMetadata =
                         appFunctionDataTypeMetadata as? AppFunctionObjectTypeMetadata
@@ -223,8 +234,11 @@ class GenericFunctionExecutor(private val manager: AppFunctionManager) {
 
         when (itemsSchema.type) {
             DataType.STRING -> builder.setStringList(key, primitiveList.map { it.content })
+
             DataType.INT -> builder.setIntArray(key, primitiveList.map { it.int }.toIntArray())
+
             DataType.LONG -> builder.setLongArray(key, primitiveList.map { it.long }.toLongArray())
+
             DataType.OBJECT -> {
                 val objectItemMetadata = appFunctionDataTypeMetadata as? AppFunctionObjectTypeMetadata
                     ?: throw IllegalArgumentException("Metadata mismatch: Array item is OBJECT but metadata is not, $appFunctionDataTypeMetadata")
@@ -287,15 +301,22 @@ class GenericFunctionExecutor(private val manager: AppFunctionManager) {
 
         return when (schema.type) {
             DataType.STRING -> JsonPrimitive(data.getString(key))
+
             DataType.INT -> JsonPrimitive(data.getInt(key))
+
             DataType.LONG -> JsonPrimitive(data.getLong(key))
+
             DataType.BOOLEAN -> JsonPrimitive(data.getBoolean(key))
+
             DataType.FLOAT -> JsonPrimitive(data.getFloat(key))
+
             DataType.DOUBLE -> JsonPrimitive(data.getDouble(key))
+
             DataType.OBJECT -> data.getAppFunctionData(key)
                 ?.let { convertDataObjectToMap(it, schema) } ?: JsonNull
 
             DataType.ARRAY -> getArrayFromDataObject(data, key, schema) ?: JsonNull
+
             else -> throw IllegalArgumentException("Unsupported item type for parsing: ${schema.type}")
         }
     }
@@ -310,8 +331,11 @@ class GenericFunctionExecutor(private val manager: AppFunctionManager) {
 
         val elements = when (itemsSchema.type) {
             DataType.STRING -> data.getStringList(key)?.map { JsonPrimitive(it) }
+
             DataType.INT -> data.getIntArray(key)?.map { JsonPrimitive(it) }
+
             DataType.LONG -> data.getLongArray(key)?.map { JsonPrimitive(it) }
+
             DataType.OBJECT -> data.getAppFunctionDataList(key)?.map {
                 convertDataObjectToMap(it, itemsSchema)
             }

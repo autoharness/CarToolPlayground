@@ -29,7 +29,7 @@ class FirebaseInference : LlmInferenceEngine {
         // https://ai.google.dev/gemini-api/docs/models
         // https://firebase.google.com/docs/ai-logic/models
         // https://firebase.google.com/docs/ai-logic/quotas
-        private const val MODEL_NAME = "gemini-2.5-flash-lite"
+        private const val MODEL_NAME = "gemini-3.5-flash-lite"
     }
 
     private var chatSession: Chat? = null
@@ -131,10 +131,15 @@ private object ToolMapper {
             }
 
             DataType.INT -> Schema.integer(description = description, nullable = isNullable)
+
             DataType.LONG -> Schema.long(description = description, nullable = isNullable)
+
             DataType.DOUBLE -> Schema.double(description = description, nullable = isNullable)
+
             DataType.FLOAT -> Schema.float(description = description, nullable = isNullable)
+
             DataType.BOOLEAN -> Schema.boolean(description = description, nullable = isNullable)
+
             DataType.OBJECT -> {
                 val mappedProperties = functionSchema.properties.mapValues { (_, schema) ->
                     mapToFirebaseSchema(schema)

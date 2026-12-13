@@ -1,17 +1,17 @@
 [versions]
-agp = "9.2.1"
+agp = "9.5.3"
 kotlin = "2.3.21"
 coreKtx = "1.18.0"
-spotless = "7.1.0"
+spotless = "8.12.0"
 lifecycleRuntimeKtx = "2.6.1"
 activityCompose = "1.8.0"
 composeBom = "2024.09.00"
 materialIconsExtended = "1.7.8"
-appfunctions = "1.0.0-alpha10"
-ksp = "2.3.6"
+appfunctions = "1.0.0"
+ksp = "2.3.15"
 kotlinxCoroutinesGuava = "1.10.2"
-kotlinxSerializationJson = "1.8.1"
-kotlinxSerializationPlugin = "2.2.0"
+kotlinxSerializationJson = "1.9.0"
+kotlinxSerializationPlugin = "2.3.21"
 googleServices = "4.4.3"
 firebaseBom = "34.12.0"
 litertlm = "0.14.0"
@@ -39,7 +39,7 @@ litertlm = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", v
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-spotless = { id = "com.diffplug.gradle.spotless", version.ref = "spotless" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlinxSerializationPlugin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

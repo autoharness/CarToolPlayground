@@ -40,9 +40,11 @@ fun MessageList(
                         ChatMessage.MessageType.USER -> {
                             Arrangement.End
                         }
+
                         ChatMessage.MessageType.MODEL -> {
                             Arrangement.Start
                         }
+
                         else -> {
                             Arrangement.Center
                         }
