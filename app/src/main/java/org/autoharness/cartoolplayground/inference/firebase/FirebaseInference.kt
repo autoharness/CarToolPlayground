@@ -70,7 +70,7 @@ class FirebaseInference : LlmInferenceEngine {
     override suspend fun sendMessage(prompt: String): LlmResponse = sendChatMessage(content { text(prompt) })
 
     override suspend fun sendFunctionCallResults(results: List<FunctionResponse>): LlmResponse {
-        val message = content("function") {
+        val message = content("user") {
             results.forEach { result ->
                 part(FunctionResponsePart(result.name, result.response))
             }
